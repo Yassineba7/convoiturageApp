@@ -1,0 +1,59 @@
+@model IEnumerable<CovoiturageApp.Models.Message>
+@{ ViewData["Title"] = "Messages reçus"; }
+<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem;" class="anim-fade-up">
+    <div><h1 class="page-title">Messages reçus</h1><p class="page-sub">@Model.Count() message@(Model.Count()!=1?"s":"")</p></div>
+    <a asp-action="Envoyes" class="btn btn-outline btn-sm"><i class="bi bi-send"></i> Envoyés</a>
+</div>
+@if (!Model.Any())
+{
+    <div class="card anim-fade-up-2"><div class="empty"><div class="empty-icon"><i class="bi bi-envelope-open"></i></div><h5>Aucun message reçu</h5></div></div>
+}
+else
+{
+    <div style="display:flex;flex-direction:column;gap:1rem;" class="anim-fade-up-2">
+        @foreach (var msg in Model)
+        {
+            <div class="card">
+                <div style="padding:1.1rem 1.4rem;display:flex;align-items:flex-start;gap:12px;">
+                    <div class="avatar avatar-md">@(msg.Expediteur?.Prenom?.Substring(0,1).ToUpper())@(msg.Expediteur?.Nom?.Substring(0,1).ToUpper())</div>
+                    <div style="flex:1;">
+                        <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+                            <span style="font-weight:600;font-size:15px;">@msg.Expediteur?.Prenom @msg.Expediteur?.Nom</span>
+                            <span style="font-size:12px;color:var(--ink-light);">@msg.DateEnvoi.ToString("dd/MM HH:mm")</span>
+                        </div>
+                        <a asp-controller="Offres" asp-action="Details" asp-route-id="@msg.OffreId" style="font-size:13px;color:var(--teal);font-weight:500;">
+                            <i class="bi bi-car-front" style="margin-right:4px;"></i>@msg.Offre?.VilleDepart → @msg.Offre?.VilleArrivee
+                        </a>
+                    </div>
+                </div>
+                <div style="margin:0 1.4rem 1rem;background:var(--warm);border-radius:var(--r-lg);padding:12px 16px;font-size:14px;">@msg.Contenu</div>
+                <div style="padding:.75rem 1.4rem;border-top:1px solid var(--border);background:var(--warm);">
+                    <button class="btn btn-ghost btn-sm" onclick="toggleReply('reply-@msg.Id',this)">
+                        <i class="bi bi-reply"></i> Répondre à @msg.Expediteur?.Prenom
+                    </button>
+                </div>
+                <div id="reply-@msg.Id" style="display:none;padding:1rem 1.4rem;border-top:1px solid var(--border);background:var(--teal-light);">
+                    <form asp-controller="Messages" asp-action="Repondre" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="messageOriginalId" value="@msg.Id" />
+                        <div style="margin-bottom:10px;"><textarea name="contenu" class="form-control" rows="3" required placeholder="Votre réponse..."></textarea></div>
+                        <div style="display:flex;gap:8px;">
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-send"></i> Envoyer</button>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="toggleReply('reply-@msg.Id',null)">Annuler</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+}
+@section Scripts {
+<script>
+function toggleReply(id, btn) {
+    const el = document.getElementById(id);
+    const open = el.style.display === 'block';
+    el.style.display = open ? 'none' : 'block';
+    if (btn) btn.innerHTML = open ? '<i class="bi bi-reply"></i> Répondre' : '<i class="bi bi-x"></i> Fermer';
+}
+</script>
+}

@@ -1,0 +1,179 @@
+@{
+    ViewData["Title"] = "Chat en temps réel";
+    var offre = ViewBag.Offre as CovoiturageApp.Models.Offre;
+    var dest  = ViewBag.Destinataire as CovoiturageApp.Models.ApplicationUser;
+    var currentUserId = ViewBag.CurrentUserId as string;
+    var history = ViewBag.History as List<CovoiturageApp.Models.ChatMessage>;
+}
+
+<div class="chat-layout anim-fade-up">
+    @* Header *@
+    <div class="chat-main">
+        <div class="chat-header">
+            <a asp-controller="Offres" asp-action="Details" asp-route-id="@offre!.Id"
+               class="btn btn-outline btn-sm" style="padding:6px 10px;">
+                <i class="bi bi-arrow-left"></i>
+            </a>
+            <div class="avatar avatar-md">
+                @(dest?.Prenom?.Substring(0,1).ToUpper())@(dest?.Nom?.Substring(0,1).ToUpper())
+            </div>
+            <div class="chat-header-info">
+                <h4>@dest?.Prenom @dest?.Nom</h4>
+                <p><i class="bi bi-car-front" style="margin-right:4px;"></i>@offre!.VilleDepart → @offre!.VilleArrivee</p>
+            </div>
+            <div id="online-badge" style="display:none;margin-left:auto;">
+                <span class="pill pill-green" style="font-size:11px;">
+                    <i class="bi bi-circle-fill" style="font-size:7px;"></i> En ligne
+                </span>
+            </div>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            @* History *@
+            @if (history != null)
+            {
+                foreach (var msg in history)
+                {
+                    var isMine = msg.ExpediteurId == currentUserId;
+                    <div class="msg-row @(isMine ? "mine" : "")">
+                        @if (!isMine)
+                        {
+                            <div class="avatar avatar-sm">
+                                @(msg.Expediteur?.Prenom?.Substring(0,1).ToUpper())@(msg.Expediteur?.Nom?.Substring(0,1).ToUpper())
+                            </div>
+                        }
+                        <div class="msg-bubble">@msg.Contenu</div>
+                        <div class="msg-time">@msg.DateEnvoi.ToString("HH:mm")</div>
+                    </div>
+                }
+            }
+
+            @* Typing indicator *@
+            <div class="msg-row" id="typingRow" style="display:none;">
+                <div class="avatar avatar-sm">
+                    @(dest?.Prenom?.Substring(0,1).ToUpper())@(dest?.Nom?.Substring(0,1).ToUpper())
+                </div>
+                <div class="typing-indicator" style="display:flex;">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-input-area">
+            <textarea id="chatInput" class="chat-input" placeholder="Tapez votre message..." rows="1"></textarea>
+            <button id="sendBtn" class="chat-send" title="Envoyer">
+                <i class="bi bi-send-fill"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.0/dist/browser/signalr.min.js"></script>
+<script>
+const offreId        = @offre!.Id;
+const destinataireId = "@dest?.Id";
+const currentUserId  = "@currentUserId";
+const roomId         = `offre-${offreId}`;
+
+const connection = new signalR.HubConnectionBuilder()
+    .withUrl("/chatHub")
+    .withAutomaticReconnect()
+    .build();
+
+// Scroll to bottom
+function scrollBottom() {
+    const el = document.getElementById('chatMessages');
+    el.scrollTop = el.scrollHeight;
+}
+
+// Append a message bubble
+function appendMessage(contenu, isMine, time, initiales) {
+    const row = document.createElement('div');
+    row.className = `msg-row${isMine ? ' mine' : ''}`;
+    row.style.animation = 'msgPop .2s ease both';
+
+    if (!isMine) {
+        const av = document.createElement('div');
+        av.className = 'avatar avatar-sm';
+        av.textContent = initiales;
+        row.appendChild(av);
+    }
+
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+    bubble.textContent = contenu;
+    row.appendChild(bubble);
+
+    const t = document.createElement('div');
+    t.className = 'msg-time';
+    t.textContent = time;
+    row.appendChild(t);
+
+    const typing = document.getElementById('typingRow');
+    document.getElementById('chatMessages').insertBefore(row, typing);
+    scrollBottom();
+}
+
+// Receive message
+connection.on("ReceiveMessage", msg => {
+    const isMine = msg.expediteurId === currentUserId;
+    appendMessage(msg.contenu, isMine, msg.dateEnvoi, msg.expediteurInitiales);
+});
+
+// Typing indicator
+let typingTimer;
+connection.on("UserTyping", data => {
+    if (data.userId === currentUserId) return;
+    const row = document.getElementById('typingRow');
+    row.style.display = data.isTyping ? 'flex' : 'none';
+    scrollBottom();
+});
+
+// Send
+async function sendMessage() {
+    const input = document.getElementById('chatInput');
+    const text  = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    input.style.height = 'auto';
+    await connection.invoke("SendMessage", offreId, destinataireId, text);
+    await connection.invoke("Typing", offreId, false);
+}
+
+document.getElementById('sendBtn').addEventListener('click', sendMessage);
+
+document.getElementById('chatInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+
+// Typing events
+document.getElementById('chatInput').addEventListener('input', async () => {
+    await connection.invoke("Typing", offreId, true);
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(async () => await connection.invoke("Typing", offreId, false), 2000);
+
+    // Auto-resize
+    const ta = document.getElementById('chatInput');
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+});
+
+// Start connection
+async function start() {
+    try {
+        await connection.start();
+        await connection.invoke("JoinRoom", roomId);
+        scrollBottom();
+    } catch(e) {
+        console.error('SignalR error:', e);
+        setTimeout(start, 3000);
+    }
+}
+
+connection.onreconnected(() => connection.invoke("JoinRoom", roomId));
+start();
+</script>
+}

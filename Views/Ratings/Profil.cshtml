@@ -1,0 +1,89 @@
+@model CovoiturageApp.Models.ApplicationUser
+@{
+    ViewData["Title"] = $"Profil de {Model.Prenom} {Model.Nom}";
+    var avg = Model.RatingsRecus.Any() ? Model.RatingsRecus.Average(r => r.Stars) : 0;
+}
+
+<div style="max-width:680px;" class="anim-fade-up">
+
+    <div class="profile-header">
+        <div class="avatar avatar-xl" style="font-size:24px;">
+            @(Model.Prenom?.Substring(0,1).ToUpper())@(Model.Nom?.Substring(0,1).ToUpper())
+        </div>
+        <div style="flex:1;">
+            <h2 style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;margin-bottom:4px;">@Model.Prenom @Model.Nom</h2>
+            <p style="opacity:.75;font-size:13px;margin-bottom:12px;">Membre depuis @Model.DateInscription.ToString("MMMM yyyy")</p>
+            <div style="display:flex;gap:1.5rem;flex-wrap:wrap;">
+                <div class="profile-stat">
+                    <div class="profile-stat-val">@Model.Offres.Count</div>
+                    <div class="profile-stat-lbl">Offres</div>
+                </div>
+                <div class="profile-stat">
+                    <div class="profile-stat-val">@Model.TotalRatings</div>
+                    <div class="profile-stat-lbl">Avis</div>
+                </div>
+                <div class="profile-stat">
+                    <div class="profile-stat-val" style="display:flex;align-items:center;gap:4px;">
+                        @avg.ToString("F1") <span style="color:var(--gold);font-size:18px;">★</span>
+                    </div>
+                    <div class="profile-stat-lbl">Note moyenne</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* Star breakdown *@
+    @if (Model.RatingsRecus.Any())
+    {
+        <div class="card" style="margin-bottom:1rem;">
+            <div style="padding:1rem 1.4rem;border-bottom:1px solid var(--border);">
+                <div style="display:flex;align-items:center;gap:12px;">
+                    <span style="font-family:'Syne',sans-serif;font-size:52px;font-weight:800;color:var(--teal);line-height:1;">@avg.ToString("F1")</span>
+                    <div>
+                        <div class="stars" style="margin-bottom:4px;">
+                            @for (int i = 1; i <= 5; i++) {
+                                <span class="star @(i <= Math.Round(avg) ? "filled" : "")" style="font-size:20px;">★</span>
+                            }
+                        </div>
+                        <span style="font-size:13px;color:var(--ink-light);">@Model.TotalRatings avis</span>
+                    </div>
+                </div>
+            </div>
+            @foreach (var r in Model.RatingsRecus.OrderByDescending(r => r.DateCreation))
+            {
+                <div class="rating-card">
+                    <div class="avatar avatar-sm">
+                        @(r.RaterUser?.Prenom?.Substring(0,1).ToUpper())@(r.RaterUser?.Nom?.Substring(0,1).ToUpper())
+                    </div>
+                    <div style="flex:1;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
+                            <span style="font-weight:600;font-size:14px;">@r.RaterUser?.Prenom @r.RaterUser?.Nom</span>
+                            <div class="stars">
+                                @for (int i = 1; i <= 5; i++) {
+                                    <span class="star @(i <= r.Stars ? "filled" : "")" style="font-size:13px;">★</span>
+                                }
+                            </div>
+                        </div>
+                        @if (!string.IsNullOrEmpty(r.Comment))
+                        {
+                            <p style="font-size:13px;color:var(--ink-mid);margin:0 0 3px;">@r.Comment</p>
+                        }
+                        <div style="font-size:11px;color:var(--ink-light);">
+                            <i class="bi bi-car-front" style="margin-right:3px;"></i>@r.Offre?.VilleDepart → @r.Offre?.VilleArrivee
+                            · @r.DateCreation.ToString("dd/MM/yyyy")
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="card">
+            <div class="empty">
+                <div class="empty-icon"><i class="bi bi-star"></i></div>
+                <h5>Aucun avis pour l'instant</h5>
+            </div>
+        </div>
+    }
+</div>

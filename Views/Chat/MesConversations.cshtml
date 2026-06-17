@@ -1,0 +1,55 @@
+@model IEnumerable<CovoiturageApp.Models.ChatMessage>
+@{
+    ViewData["Title"] = "Mes conversations";
+    var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+}
+
+<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.5rem;" class="anim-fade-up">
+    <div>
+        <h1 class="page-title">Conversations</h1>
+        <p class="page-sub">Chat en temps réel avec les conducteurs</p>
+    </div>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="card anim-fade-up-2">
+        <div class="empty">
+            <div class="empty-icon"><i class="bi bi-chat-dots"></i></div>
+            <h5>Aucune conversation</h5>
+            <p>Trouvez un trajet et lancez un chat avec le conducteur.</p>
+            <a asp-controller="Offres" asp-action="Index" class="btn btn-primary"><i class="bi bi-search"></i> Parcourir les offres</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card anim-fade-up-2" style="overflow:hidden;">
+        @foreach (var msg in Model)
+        {
+            var otherId   = msg.ExpediteurId == currentUserId ? msg.DestinataireId : msg.ExpediteurId;
+            var otherUser = msg.ExpediteurId == currentUserId ? msg.Destinataire   : msg.Expediteur;
+            <a asp-controller="Chat" asp-action="Offre"
+               asp-route-offreId="@msg.OffreId"
+               asp-route-destinataireId="@otherId"
+               style="display:flex;align-items:center;gap:12px;padding:1rem 1.25rem;border-bottom:1px solid var(--border);text-decoration:none;transition:background 200ms ease;">
+                <div class="avatar avatar-md">
+                    @(otherUser?.Prenom?.Substring(0,1).ToUpper())@(otherUser?.Nom?.Substring(0,1).ToUpper())
+                </div>
+                <div style="flex:1;min-width:0;">
+                    <div style="display:flex;justify-content:space-between;margin-bottom:2px;">
+                        <span style="font-weight:600;font-size:14px;">@otherUser?.Prenom @otherUser?.Nom</span>
+                        <span style="font-size:11px;color:var(--ink-light);">@msg.DateEnvoi.ToString("dd/MM HH:mm")</span>
+                    </div>
+                    <div style="font-size:12px;color:var(--teal);margin-bottom:2px;">
+                        <i class="bi bi-car-front" style="margin-right:3px;"></i>@msg.Offre?.VilleDepart → @msg.Offre?.VilleArrivee
+                    </div>
+                    <div style="font-size:13px;color:var(--ink-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        @(msg.ExpediteurId == currentUserId ? "Vous : " : "")@msg.Contenu
+                    </div>
+                </div>
+                <i class="bi bi-chevron-right" style="color:var(--ink-light);font-size:13px;flex-shrink:0;"></i>
+            </a>
+        }
+    </div>
+}

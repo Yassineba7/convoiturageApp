@@ -1,0 +1,120 @@
+@model IEnumerable<CovoiturageApp.Models.Offre>
+@{
+    ViewData["Title"] = "Offres disponibles";
+    var count = Model.Count();
+    var googleMapsKey = "YOUR_GOOGLE_MAPS_API_KEY";
+}
+
+<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem;" class="anim-fade-up">
+    <div>
+        <h1 class="page-title">Offres disponibles</h1>
+        <p class="page-sub"><strong style="color:var(--teal);">@count</strong> trajet@(count!=1?"s":"") trouvé@(count!=1?"s":"")</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">
+        <i class="bi bi-plus-circle"></i> Ajouter une offre
+    </a>
+</div>
+
+@* Advanced filter panel *@
+<div class="filter-panel anim-fade-up-2">
+    <form method="get" asp-action="Index">
+        <div class="filter-grid">
+            <div>
+                <div class="filter-label"><i class="bi bi-geo-alt"></i> Départ</div>
+                <input type="text" name="villeDepart" value="@ViewBag.VilleDepart" class="form-control" placeholder="Ex : Tunis" />
+            </div>
+            <div>
+                <div class="filter-label"><i class="bi bi-geo-alt-fill"></i> Arrivée</div>
+                <input type="text" name="villeArrivee" value="@ViewBag.VilleArrivee" class="form-control" placeholder="Ex : Sfax" />
+            </div>
+            <div>
+                <div class="filter-label"><i class="bi bi-calendar3"></i> Date</div>
+                <input type="date" name="date" value="@ViewBag.Date" class="form-control" />
+            </div>
+            <div>
+                <div class="filter-label"><i class="bi bi-cash"></i> Prix max (DT)</div>
+                <input type="number" name="prixMax" value="@ViewBag.PrixMax" class="form-control" placeholder="500" min="0" />
+            </div>
+            <div>
+                <div class="filter-label"><i class="bi bi-people"></i> Places min</div>
+                <input type="number" name="placesMin" value="@ViewBag.PlacesMin" class="form-control" placeholder="1" min="1" max="8" />
+            </div>
+            <div style="display:flex;gap:8px;padding-bottom:0;">
+                <button type="submit" class="btn btn-primary" style="flex:1;justify-content:center;">
+                    <i class="bi bi-funnel"></i> Filtrer
+                </button>
+                <a asp-action="Index" class="btn btn-outline" title="Effacer filtres">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </div>
+    </form>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="card anim-fade-up-3">
+        <div class="empty">
+            <div class="empty-icon"><i class="bi bi-car-front"></i></div>
+            <h5>Aucune offre disponible</h5>
+            <p>Essayez d'autres filtres ou publiez le premier trajet !</p>
+            <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Publier une offre</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="offers-grid anim-fade-up-3">
+        @foreach (var offre in Model)
+        {
+            var avgStars = offre.User?.RatingsRecus.Any() == true ? offre.User.RatingsRecus.Average(r => r.Stars) : 0;
+            <div class="card">
+                <div class="card-body">
+                    <div class="route">
+                        <span class="route-city">@offre.VilleDepart</span>
+                        <div class="route-arrow">
+                            <div class="route-line"></div>
+                            <i class="bi bi-chevron-right" style="font-size:11px;"></i>
+                        </div>
+                        <span class="route-city">@offre.VilleArrivee</span>
+                    </div>
+
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+                        <span class="pill"><i class="bi bi-calendar3" style="font-size:11px;"></i> @offre.DateDepart.ToString("ddd dd MMM")</span>
+                        <span class="pill"><i class="bi bi-clock" style="font-size:11px;"></i> @offre.DateDepart.ToString("HH:mm")</span>
+                        <span class="pill"><i class="bi bi-people" style="font-size:11px;"></i> @offre.NombrePlaces pl.</span>
+                        <span class="pill pill-green"><i class="bi bi-cash" style="font-size:11px;"></i> @offre.Prix DT</span>
+                    </div>
+
+                    @if (avgStars > 0)
+                    {
+                        <div style="display:flex;align-items:center;gap:5px;margin-bottom:8px;">
+                            <div class="stars">
+                                @for (int i = 1; i <= 5; i++) {
+                                    <span class="star @(i <= Math.Round(avgStars) ? "filled" : "")">★</span>
+                                }
+                            </div>
+                            <span style="font-size:12px;color:var(--ink-light);">@avgStars.ToString("F1") (@offre.User!.RatingsRecus.Count avis)</span>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrEmpty(offre.Remarques))
+                    {
+                        <p style="font-size:13px;color:var(--ink-light);margin:0;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;">
+                            @offre.Remarques
+                        </p>
+                    }
+                </div>
+                <div class="card-footer">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <div class="avatar avatar-sm">@(offre.User?.Prenom?.Substring(0,1).ToUpper())@(offre.User?.Nom?.Substring(0,1).ToUpper())</div>
+                        <span style="font-size:13px;font-weight:500;color:var(--ink-mid);">@offre.User?.Prenom @offre.User?.Nom</span>
+                    </div>
+                    <a asp-action="Details" asp-route-id="@offre.Id" class="btn btn-primary btn-sm">
+                        Voir <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        }
+    </div>
+}

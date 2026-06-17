@@ -1,0 +1,306 @@
+@model CovoiturageApp.Models.Offre
+@{
+    ViewData["Title"] = $"{Model.VilleDepart} → {Model.VilleArrivee}";
+    var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var isOwner = currentUserId == Model.UserId;
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var avgStars = Model.User?.RatingsRecus.Any() == true ? Model.User.RatingsRecus.Average(r => r.Stars) : 0;
+    var userRating = ViewBag.UserRating as CovoiturageApp.Models.Rating;
+    var hasMap = Model.LatDepart.HasValue && Model.LatArrivee.HasValue;
+}
+
+<div style="max-width:720px;" class="anim-fade-up">
+    <a asp-action="Index" class="btn btn-outline btn-sm" style="margin-bottom:1.25rem;display:inline-flex;">
+        <i class="bi bi-arrow-left"></i> Retour
+    </a>
+
+    <div class="card" style="margin-bottom:1rem;">
+        <div class="card-body">
+
+            @* Route header *@
+            <div style="padding-bottom:1.25rem;border-bottom:1px solid var(--border);margin-bottom:1.25rem;">
+                <div class="route" style="margin-bottom:4px;">
+                    <span class="route-city" style="font-size:24px;">@Model.VilleDepart</span>
+                    <div class="route-arrow">
+                        <div class="route-line" style="width:48px;"></div>
+                        <i class="bi bi-chevron-right" style="font-size:14px;"></i>
+                    </div>
+                    <span class="route-city" style="font-size:24px;">@Model.VilleArrivee</span>
+                </div>
+                <span style="font-size:12px;color:var(--ink-light);">Publiée le @Model.DateCreation.ToString("dd MMMM yyyy")</span>
+            </div>
+
+            @* Info grid *@
+            <div class="info-grid">
+                <div class="info-box">
+                    <div class="info-box-label"><i class="bi bi-calendar3"></i> Date</div>
+                    <div class="info-box-value" style="font-size:16px;">@Model.DateDepart.ToString("ddd dd MMM")</div>
+                    <div class="info-box-sub">@Model.DateDepart.ToString("yyyy")</div>
+                </div>
+                <div class="info-box">
+                    <div class="info-box-label"><i class="bi bi-clock"></i> Heure</div>
+                    <div class="info-box-value">@Model.DateDepart.ToString("HH:mm")</div>
+                </div>
+                <div class="info-box">
+                    <div class="info-box-label"><i class="bi bi-people"></i> Places</div>
+                    <div class="info-box-value">@Model.NombrePlaces</div>
+                    <div class="info-box-sub">disponible@(Model.NombrePlaces>1?"s":"")</div>
+                </div>
+                <div class="info-box">
+                    <div class="info-box-label"><i class="bi bi-cash"></i> Prix/place</div>
+                    <div class="info-box-value">@Model.Prix DT</div>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(Model.Remarques))
+            {
+                <div class="alert alert-info" style="margin-bottom:1rem;">
+                    <i class="bi bi-info-circle"></i> <span>@Model.Remarques</span>
+                </div>
+            }
+
+            @* ── Leaflet Map (FREE — no API key needed) ── *@
+            @if (hasMap)
+            {
+                <div style="margin-bottom:1.25rem;">
+                    <div style="font-size:13px;font-weight:600;color:var(--ink-mid);margin-bottom:8px;">
+                        <i class="bi bi-map" style="color:var(--teal);margin-right:5px;"></i>Itinéraire
+                        <span style="font-size:11px;font-weight:400;color:var(--ink-light);margin-left:6px;">via OpenStreetMap</span>
+                    </div>
+                    <div id="map"></div>
+                </div>
+            }
+            else if (!string.IsNullOrEmpty(Model.AdresseDepart) || !string.IsNullOrEmpty(Model.AdresseArrivee))
+            {
+                @* Geocode from addresses using Nominatim *@
+                <div style="margin-bottom:1.25rem;">
+                    <div style="font-size:13px;font-weight:600;color:var(--ink-mid);margin-bottom:8px;">
+                        <i class="bi bi-map" style="color:var(--teal);margin-right:5px;"></i>Itinéraire
+                        <span style="font-size:11px;font-weight:400;color:var(--ink-light);margin-left:6px;">via OpenStreetMap</span>
+                    </div>
+                    <div id="map"></div>
+                </div>
+            }
+
+            @* Driver info *@
+            <div style="display:flex;align-items:center;gap:14px;padding-top:1rem;border-top:1px solid var(--border);">
+                <a asp-controller="Ratings" asp-action="Profil" asp-route-userId="@Model.UserId" style="display:contents;">
+                    <div class="avatar avatar-lg">
+                        @(Model.User?.Prenom?.Substring(0,1).ToUpper())@(Model.User?.Nom?.Substring(0,1).ToUpper())
+                    </div>
+                </a>
+                <div style="flex:1;">
+                    <div style="font-weight:700;font-size:16px;">@Model.User?.Prenom @Model.User?.Nom</div>
+                    @if (avgStars > 0)
+                    {
+                        <div style="display:flex;align-items:center;gap:5px;margin-top:3px;">
+                            <div class="stars">
+                                @for (int i = 1; i <= 5; i++) {
+                                    <span class="star @(i <= Math.Round(avgStars) ? "filled" : "")">★</span>
+                                }
+                            </div>
+                            <span style="font-size:12px;color:var(--ink-light);">@avgStars.ToString("F1") — @Model.User!.RatingsRecus.Count avis</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <span style="font-size:12px;color:var(--ink-light);">Aucun avis pour l'instant</span>
+                    }
+                </div>
+                @if (!isOwner && isAuthenticated)
+                {
+                    <a asp-controller="Chat" asp-action="Offre"
+                       asp-route-offreId="@Model.Id"
+                       asp-route-destinataireId="@Model.UserId"
+                       class="btn btn-primary btn-sm">
+                        <i class="bi bi-chat-dots"></i> Chat
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+
+    @* Rating form *@
+    @if (isAuthenticated && !isOwner)
+    {
+        <div class="card" style="margin-bottom:1rem;">
+            <div class="card-body">
+                <h5 style="font-size:15px;font-weight:600;margin-bottom:1rem;">
+                    <i class="bi bi-star" style="color:var(--gold);margin-right:6px;"></i>
+                    @(userRating != null ? "Modifier votre avis" : "Noter ce conducteur")
+                </h5>
+                <form asp-controller="Ratings" asp-action="Donner" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="offreId" value="@Model.Id" />
+                    <div style="margin-bottom:12px;">
+                        <div class="star-input-group">
+                            @for (int s = 5; s >= 1; s--)
+                            {
+                                <input type="radio" name="stars" id="star@s" value="@s"
+                                       @(userRating?.Stars == s ? "checked" : "") required />
+                                <label for="star@s" title="@s étoile@(s>1?"s":"")">★</label>
+                            }
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <textarea name="comment" class="form-control" rows="3"
+                                  placeholder="Laissez un commentaire (optionnel)...">@userRating?.Comment</textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="bi bi-send"></i> @(userRating != null ? "Mettre à jour" : "Soumettre l'avis")
+                    </button>
+                </form>
+            </div>
+        </div>
+    }
+
+    @* All ratings list *@
+    @if (Model.Ratings.Any())
+    {
+        <div class="card">
+            <div style="padding:1rem 1.4rem;border-bottom:1px solid var(--border);">
+                <h5 style="font-size:15px;font-weight:600;margin:0;">
+                    <i class="bi bi-star-fill" style="color:var(--gold);margin-right:6px;"></i>Avis (@Model.Ratings.Count)
+                </h5>
+            </div>
+            @foreach (var r in Model.Ratings.OrderByDescending(r => r.DateCreation))
+            {
+                <div class="rating-card">
+                    <div class="avatar avatar-sm">
+                        @(r.RaterUser?.Prenom?.Substring(0,1).ToUpper())@(r.RaterUser?.Nom?.Substring(0,1).ToUpper())
+                    </div>
+                    <div style="flex:1;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                            <span style="font-weight:600;font-size:14px;">@r.RaterUser?.Prenom @r.RaterUser?.Nom</span>
+                            <div class="stars">
+                                @for (int i = 1; i <= 5; i++) {
+                                    <span class="star @(i <= r.Stars ? "filled" : "")" style="font-size:13px;">★</span>
+                                }
+                            </div>
+                        </div>
+                        @if (!string.IsNullOrEmpty(r.Comment))
+                        {
+                            <p style="font-size:13px;color:var(--ink-mid);margin:0 0 3px;">@r.Comment</p>
+                        }
+                        <span style="font-size:11px;color:var(--ink-light);">@r.DateCreation.ToString("dd/MM/yyyy")</span>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+@* Leaflet CSS + JS — 100% FREE, no API key *@
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+@if (hasMap)
+{
+<script>
+(function() {
+    const latA = @Model.LatDepart,  lngA = @Model.LngDepart;
+    const latB = @Model.LatArrivee, lngB = @Model.LngArrivee;
+    const villeA = "@Model.VilleDepart";
+    const villeB = "@Model.VilleArrivee";
+
+    const map = L.map('map').fitBounds([[latA, lngA],[latB, lngB]], { padding:[30,30] });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors', maxZoom: 18
+    }).addTo(map);
+
+    const iconA = L.divIcon({ className:'', html:`<div style="width:28px;height:28px;background:#0d7c66;border:3px solid white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.3);"></div>`, iconSize:[28,28], iconAnchor:[14,28] });
+    const iconB = L.divIcon({ className:'', html:`<div style="width:28px;height:28px;background:#e6a817;border:3px solid white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.3);"></div>`, iconSize:[28,28], iconAnchor:[14,28] });
+
+    L.marker([latA, lngA], { icon: iconA }).addTo(map).bindPopup(`<strong>${villeA}</strong><br>Point de départ`);
+    L.marker([latB, lngB], { icon: iconB }).addTo(map).bindPopup(`<strong>${villeB}</strong><br>Destination`);
+
+    // Draw route using OSRM (free routing, no key needed)
+    fetch(`https://router.project-osrm.org/route/v1/driving/${lngA},${latA};${lngB},${latB}?overview=full&geometries=geojson`)
+        .then(r => r.json())
+        .then(data => {
+            if (data.routes && data.routes[0]) {
+                L.geoJSON(data.routes[0].geometry, {
+                    style: { color:'#0d7c66', weight:4, opacity:.85 }
+                }).addTo(map);
+
+                const km = (data.routes[0].distance / 1000).toFixed(0);
+                const min = Math.round(data.routes[0].duration / 60);
+                const h = Math.floor(min/60), m = min%60;
+                L.control.attribution({ prefix: `🛣️ ${km} km · ⏱ ${h>0?h+'h ':''}${m}min` }).addTo(map);
+            }
+        })
+        .catch(() => {
+            // Fallback: straight line if routing fails
+            L.polyline([[latA, lngA],[latB, lngB]], { color:'#0d7c66', weight:3, dashArray:'8,6' }).addTo(map);
+        });
+})();
+</script>
+}
+else if (!string.IsNullOrEmpty(Model.AdresseDepart) || !string.IsNullOrEmpty(Model.AdresseArrivee))
+{
+<script>
+(function() {
+    const addrA = "@(Model.AdresseDepart ?? Model.VilleDepart + ", Tunisie")";
+    const addrB = "@(Model.AdresseArrivee ?? Model.VilleArrivee + ", Tunisie")";
+    const villeA = "@Model.VilleDepart";
+    const villeB = "@Model.VilleArrivee";
+
+    // Geocode using Nominatim (free, no key)
+    async function geocode(address) {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&limit=1`;
+        const res = await fetch(url, { headers: { 'Accept-Language': 'fr' } });
+        const data = await res.json();
+        return data[0] ? { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) } : null;
+    }
+
+    const mapEl = document.getElementById('map');
+    const map = L.map('map');
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors', maxZoom: 18
+    }).addTo(map);
+
+    // Show Tunisia by default while loading
+    map.setView([33.8869, 9.5375], 6);
+    mapEl.insertAdjacentHTML('beforeend', '<div id="mapLoader" style="position:absolute;inset:0;background:rgba(255,255,255,.7);display:flex;align-items:center;justify-content:center;z-index:999;border-radius:var(--r-lg);font-size:13px;color:var(--ink-mid);gap:8px;"><span>Chargement de la carte...</span></div>');
+
+    (async () => {
+        try {
+            const [ptA, ptB] = await Promise.all([geocode(addrA), geocode(addrB)]);
+            document.getElementById('mapLoader')?.remove();
+            if (!ptA || !ptB) return;
+
+            map.fitBounds([[ptA.lat, ptA.lng],[ptB.lat, ptB.lng]], { padding:[40,40] });
+
+            const mkA = L.divIcon({ className:'', html:`<div style="width:26px;height:26px;background:#0d7c66;border:3px solid white;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:11px;">A</div>`, iconSize:[26,26], iconAnchor:[13,13] });
+            const mkB = L.divIcon({ className:'', html:`<div style="width:26px;height:26px;background:#e6a817;border:3px solid white;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:11px;">B</div>`, iconSize:[26,26], iconAnchor:[13,13] });
+
+            L.marker([ptA.lat, ptA.lng], { icon: mkA }).addTo(map).bindPopup(`<strong>${villeA}</strong>`);
+            L.marker([ptB.lat, ptB.lng], { icon: mkB }).addTo(map).bindPopup(`<strong>${villeB}</strong>`);
+
+            // OSRM routing
+            const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${ptA.lng},${ptA.lat};${ptB.lng},${ptB.lat}?overview=full&geometries=geojson`);
+            const routeData = await res.json();
+            if (routeData.routes?.[0]) {
+                L.geoJSON(routeData.routes[0].geometry, { style:{ color:'#0d7c66', weight:4, opacity:.85 } }).addTo(map);
+                const km  = (routeData.routes[0].distance / 1000).toFixed(0);
+                const min = Math.round(routeData.routes[0].duration / 60);
+                const h = Math.floor(min/60), m = min%60;
+                // Show distance info below map
+                document.getElementById('map').insertAdjacentHTML('afterend',
+                    `<div style="display:flex;gap:1rem;margin-top:8px;font-size:13px;color:var(--ink-mid);">
+                        <span><i class="bi bi-arrow-left-right" style="color:var(--teal);margin-right:4px;"></i>${km} km</span>
+                        <span><i class="bi bi-clock" style="color:var(--teal);margin-right:4px;"></i>${h>0?h+'h ':''}${m} min</span>
+                     </div>`);
+            } else {
+                L.polyline([[ptA.lat, ptA.lng],[ptB.lat, ptB.lng]], { color:'#0d7c66', weight:3, dashArray:'8,6' }).addTo(map);
+            }
+        } catch(e) {
+            document.getElementById('mapLoader')?.remove();
+        }
+    })();
+})();
+</script>
+}
+}

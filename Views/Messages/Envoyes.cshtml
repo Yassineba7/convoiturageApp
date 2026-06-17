@@ -1,0 +1,31 @@
+@model IEnumerable<CovoiturageApp.Models.Message>
+@{ ViewData["Title"] = "Messages envoyés"; }
+<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.5rem;" class="anim-fade-up">
+    <div><h1 class="page-title">Messages envoyés</h1><p class="page-sub">@Model.Count() message@(Model.Count()!=1?"s":"")</p></div>
+    <a asp-action="Boite" class="btn btn-outline btn-sm"><i class="bi bi-envelope"></i> Reçus</a>
+</div>
+@if (!Model.Any())
+{
+    <div class="card"><div class="empty"><div class="empty-icon"><i class="bi bi-send"></i></div><h5>Aucun message envoyé</h5></div></div>
+}
+else
+{
+    <div style="display:flex;flex-direction:column;gap:1rem;" class="anim-fade-up-2">
+        @foreach (var msg in Model)
+        {
+            <div class="card">
+                <div style="padding:1.1rem 1.4rem;display:flex;align-items:flex-start;gap:12px;">
+                    <div class="avatar avatar-md" style="background:var(--warm);color:var(--ink-light);"><i class="bi bi-send" style="font-size:14px;"></i></div>
+                    <div style="flex:1;">
+                        <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+                            <span style="font-weight:600;font-size:15px;">À : @msg.Destinataire?.Prenom @msg.Destinataire?.Nom</span>
+                            <span style="font-size:12px;color:var(--ink-light);">@msg.DateEnvoi.ToString("dd/MM HH:mm")</span>
+                        </div>
+                        <a asp-controller="Offres" asp-action="Details" asp-route-id="@msg.OffreId" style="font-size:13px;color:var(--teal);font-weight:500;"><i class="bi bi-car-front" style="margin-right:4px;"></i>@msg.Offre?.VilleDepart → @msg.Offre?.VilleArrivee</a>
+                    </div>
+                </div>
+                <div style="margin:0 1.4rem 1.25rem;background:#f0fdf8;border-radius:var(--r-lg);padding:12px 16px;font-size:14px;border-left:3px solid var(--teal);">@msg.Contenu</div>
+            </div>
+        }
+    </div>
+}

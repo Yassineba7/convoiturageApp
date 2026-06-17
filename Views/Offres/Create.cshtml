@@ -1,0 +1,183 @@
+@model CovoiturageApp.Models.Offre
+@{ ViewData["Title"] = "Ajouter une offre"; }
+
+<div style="max-width:640px;" class="anim-fade-up">
+    <div style="margin-bottom:1.5rem;">
+        <h1 class="page-title">Ajouter une offre</h1>
+        <p class="page-sub">Proposez votre trajet — d'autres voyageurs vous trouveront.</p>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <form asp-action="Create" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label"><i class="bi bi-geo-alt" style="color:var(--teal);"></i> Ville de départ</label>
+                        <input asp-for="VilleDepart" class="form-control" placeholder="Ex : Tunis" />
+                        <span asp-validation-for="VilleDepart" class="form-error"></span>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label"><i class="bi bi-geo-alt-fill" style="color:var(--teal);"></i> Ville d'arrivée</label>
+                        <input asp-for="VilleArrivee" class="form-control" placeholder="Ex : Sfax" />
+                        <span asp-validation-for="VilleArrivee" class="form-error"></span>
+                    </div>
+                </div>
+
+                @* Map preview — shown when addresses are entered *@
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="bi bi-map" style="color:var(--teal);"></i> Adresse de départ
+                        <span class="optional"> (pour afficher la carte)</span>
+                    </label>
+                    <input asp-for="AdresseDepart" class="form-control" id="addrDepart"
+                           placeholder="Ex : Avenue Habib Bourguiba, Tunis" />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="bi bi-map-fill" style="color:var(--teal);"></i> Adresse d'arrivée
+                        <span class="optional"> (optionnel)</span>
+                    </label>
+                    <input asp-for="AdresseArrivee" class="form-control" id="addrArrivee"
+                           placeholder="Ex : Rue de la République, Sfax" />
+                </div>
+
+                @* Live map preview *@
+                <div id="mapPreviewWrap" style="display:none;margin-bottom:1rem;">
+                    <div style="font-size:12px;color:var(--ink-light);margin-bottom:6px;">
+                        <i class="bi bi-eye" style="margin-right:4px;"></i>Aperçu de l'itinéraire
+                    </div>
+                    <div id="mapPreview" style="height:220px;border-radius:var(--r-lg);border:1px solid var(--border);"></div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label"><i class="bi bi-calendar3" style="color:var(--teal);"></i> Date et heure</label>
+                        <input asp-for="DateDepart" type="datetime-local" class="form-control" />
+                        <span asp-validation-for="DateDepart" class="form-error"></span>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label"><i class="bi bi-people" style="color:var(--teal);"></i> Nombre de places</label>
+                        <input asp-for="NombrePlaces" type="number" min="1" max="8" class="form-control" placeholder="Ex : 3" />
+                        <span asp-validation-for="NombrePlaces" class="form-error"></span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label"><i class="bi bi-cash" style="color:var(--teal);"></i> Prix par place (DT)</label>
+                    <input asp-for="Prix" type="number" step="0.5" min="0" class="form-control"
+                           placeholder="Ex : 25" style="max-width:200px;" />
+                    <span asp-validation-for="Prix" class="form-error"></span>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="bi bi-chat-left-text" style="color:var(--teal);"></i> Remarques
+                        <span class="optional"> (optionnel)</span>
+                    </label>
+                    <input asp-for="Remarques" class="form-control"
+                           placeholder="Ex : Non-fumeur, pas de grands bagages..." />
+                </div>
+
+                @* Hidden coords filled by JS geocoding *@
+                <input asp-for="LatDepart"  type="hidden" id="latDepart"  />
+                <input asp-for="LngDepart"  type="hidden" id="lngDepart"  />
+                <input asp-for="LatArrivee" type="hidden" id="latArrivee" />
+                <input asp-for="LngArrivee" type="hidden" id="lngArrivee" />
+
+                <div style="display:flex;gap:10px;margin-top:.5rem;">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-send"></i> Publier l'offre
+                    </button>
+                    <a asp-action="Index" class="btn btn-outline">Annuler</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<partial name="_ValidationScriptsPartial" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Auto-geocode addresses with Nominatim (free) and show live preview map
+let previewMap, markerA, markerB, routeLine;
+
+async function geocode(address) {
+    if (!address.trim()) return null;
+    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address + ', Tunisie')}&limit=1`;
+    try {
+        const r = await fetch(url, { headers:{ 'Accept-Language':'fr' } });
+        const d = await r.json();
+        return d[0] ? { lat: parseFloat(d[0].lat), lng: parseFloat(d[0].lon) } : null;
+    } catch { return null; }
+}
+
+function initPreviewMap() {
+    if (previewMap) return;
+    document.getElementById('mapPreviewWrap').style.display = 'block';
+    previewMap = L.map('mapPreview').setView([33.8869, 9.5375], 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution:'© OpenStreetMap', maxZoom:18
+    }).addTo(previewMap);
+}
+
+async function updateMap() {
+    const addrA = document.getElementById('addrDepart').value;
+    const addrB = document.getElementById('addrArrivee').value;
+    if (!addrA) return;
+
+    initPreviewMap();
+
+    const [ptA, ptB] = await Promise.all([geocode(addrA), addrB ? geocode(addrB) : Promise.resolve(null)]);
+
+    // Fill hidden coord fields
+    if (ptA) {
+        document.getElementById('latDepart').value = ptA.lat;
+        document.getElementById('lngDepart').value = ptA.lng;
+    }
+    if (ptB) {
+        document.getElementById('latArrivee').value = ptB.lat;
+        document.getElementById('lngArrivee').value = ptB.lng;
+    }
+
+    // Remove old markers
+    if (markerA) previewMap.removeLayer(markerA);
+    if (markerB) previewMap.removeLayer(markerB);
+    if (routeLine) previewMap.removeLayer(routeLine);
+
+    const mkA = L.divIcon({ className:'', html:`<div style="width:24px;height:24px;background:#0d7c66;border:3px solid white;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:10px;">A</div>`, iconSize:[24,24], iconAnchor:[12,12] });
+    const mkB = L.divIcon({ className:'', html:`<div style="width:24px;height:24px;background:#e6a817;border:3px solid white;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:10px;">B</div>`, iconSize:[24,24], iconAnchor:[12,12] });
+
+    if (ptA) markerA = L.marker([ptA.lat, ptA.lng], { icon: mkA }).addTo(previewMap);
+    if (ptB) markerB = L.marker([ptB.lat, ptB.lng], { icon: mkB }).addTo(previewMap);
+
+    if (ptA && ptB) {
+        previewMap.fitBounds([[ptA.lat, ptA.lng],[ptB.lat, ptB.lng]], { padding:[30,30] });
+        // Draw route via OSRM (free)
+        try {
+            const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${ptA.lng},${ptA.lat};${ptB.lng},${ptB.lat}?overview=full&geometries=geojson`);
+            const d = await r.json();
+            if (d.routes?.[0]) {
+                routeLine = L.geoJSON(d.routes[0].geometry, { style:{ color:'#0d7c66', weight:4, opacity:.85 } }).addTo(previewMap);
+            }
+        } catch {}
+    } else if (ptA) {
+        previewMap.setView([ptA.lat, ptA.lng], 12);
+    }
+}
+
+// Debounce geocoding to avoid too many requests
+let timer;
+function debounce(fn) {
+    clearTimeout(timer);
+    timer = setTimeout(fn, 900);
+}
+
+document.getElementById('addrDepart').addEventListener('input',  () => debounce(updateMap));
+document.getElementById('addrArrivee').addEventListener('input', () => debounce(updateMap));
+</script>
+}

@@ -1,0 +1,30 @@
+@{ ViewData["Title"] = "Aide"; }
+<div style="max-width:720px;" class="anim-fade-up">
+    <div style="margin-bottom:1.5rem;"><h1 class="page-title">Centre d'aide</h1><p class="page-sub">Tout ce qu'il faut savoir sur CovoitTN Pro</p></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-bottom:2rem;">
+        @foreach (var item in new[]{("bi-plus-circle","Ajouter","Cliquez Ajouter dans le menu"),("bi-search","Chercher","Filtrez par ville, date, prix"),("bi-chat-dots","Chat","Temps réel avec SignalR"),("bi-star","Notes","Notez les conducteurs"),("bi-map","Carte","Itinéraire OpenStreetMap"),("bi-phone","Mobile","Interface responsive")})
+        {
+            <div class="card" style="cursor:default;"><div style="padding:1.1rem;display:flex;gap:12px;align-items:flex-start;">
+                <div style="width:38px;height:38px;border-radius:10px;background:var(--teal-light);display:flex;align-items:center;justify-content:center;color:var(--teal);font-size:17px;flex-shrink:0;"><i class="bi @item.Item1"></i></div>
+                <div><div style="font-weight:600;font-size:14px;margin-bottom:3px;">@item.Item2</div><div style="font-size:12px;color:var(--ink-light);">@item.Item3</div></div>
+            </div></div>
+        }
+    </div>
+    <h2 style="font-size:16px;font-weight:600;margin-bottom:1rem;color:var(--ink);">Questions fréquentes</h2>
+    @foreach (var faq in new[]{
+        ("Comment fonctionne le chat en temps réel ?","Le chat utilise SignalR — une technologie Microsoft qui établit une connexion permanente. Les messages arrivent instantanément sans recharger la page, avec indicateur de frappe."),
+        ("Comment noter un conducteur ?","Ouvrez le détail d'une offre et faites défiler jusqu'à la section 'Noter'. Choisissez de 1 à 5 étoiles et ajoutez un commentaire optionnel."),
+        ("Comment utiliser la carte OpenStreetMap ?","Lors de l'ajout d'une offre, renseignez l'adresse de départ et d'arrivée. L'itinéraire s'affiche automatiquement dans la page de détail."),
+        ("Comment filtrer par prix ou nombre de places ?","Sur la page des offres, utilisez les filtres avancés : Prix max (DT) et Places min. Vous pouvez combiner avec la ville et la date."),
+        ("Puis-je voir le profil complet d'un conducteur ?","Oui — cliquez sur l'avatar du conducteur dans la page de détail d'une offre pour voir son profil avec tous ses avis et sa note moyenne.")
+    })
+    {
+        <div class="faq-item">
+            <button class="faq-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">
+                @faq.Item1 <span class="faq-icon">+</span>
+            </button>
+            <div class="faq-answer">@faq.Item2</div>
+        </div>
+    }
+    <div class="alert alert-info" style="margin-top:1.5rem;"><i class="bi bi-envelope-at"></i><span>Besoin d'aide ? <strong>support@covoittn.tn</strong></span></div>
+</div>
